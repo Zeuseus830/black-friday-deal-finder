@@ -16,14 +16,30 @@
 // hard at the top: a 9% cut on a game console scores Modest even when every roundup loves it, because the
 // signal's job is to say what the discount is worth, not how famous the product is.
 
+// The formula's numbers, named once so the code below reads like the explanation above.
+const DEPTH_MAX_PTS = 55; // depth points on offer
+const DEPTH_FULL_PCT = 70; // % off that earns full depth points
+const CASH_MAX_PTS = 30; // cash points on offer
+const CASH_FULL_SAVED = 400; // $ saved that earns full cash points (the +1 inside the log keeps $0 finite)
+const VERDICT_TIERS = [
+  // [minimum score, verdict] — checked from the top down, first match wins.
+  [75, "Exceptional"],
+  [58, "Strong deal"],
+  [42, "Fair deal"],
+  [0, "Modest"],
+];
+
 export function scoreDeal(d) {
-  const saved = Math.round((d.was - d.price) * 100) / 100;
-  const pct = (saved / d.was) * 100;
-  const depthPts = (55 * Math.min(pct, 70)) / 70;
-  const cashPts = 30 * Math.min(Math.log10(saved + 1) / Math.log10(401), 1);
+  // Guards: a deal whose price rose (or whose list price is missing) is a 0% cut, never a negative
+  // score or a division by zero — the formula below only ever sees a real, non-negative discount.
+  const was = d.was > 0 ? d.was : d.price;
+  const saved = Math.max(0, Math.round((was - d.price) * 100) / 100);
+  const pct = (saved / was) * 100;
+  const depthPts = (DEPTH_MAX_PTS * Math.min(pct, DEPTH_FULL_PCT)) / DEPTH_FULL_PCT;
+  const cashPts = CASH_MAX_PTS * Math.min(Math.log10(saved + 1) / Math.log10(CASH_FULL_SAVED + 1), 1);
   const evPts = d.heat;
   const score = Math.round(depthPts + cashPts + evPts);
-  const verdict = score >= 75 ? "Exceptional" : score >= 58 ? "Strong deal" : score >= 42 ? "Fair deal" : "Modest";
+  const verdict = VERDICT_TIERS.find(([min]) => score >= min)[1];
   return { saved, pct, depthPts, cashPts, evPts, score, verdict };
 }
 
